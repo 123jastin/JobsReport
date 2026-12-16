@@ -20,17 +20,29 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!user) return jsonResponse({ error: 'User not found' }, 404);
 
+    // Best-effort phone lookup from side table (never fails the request).
+    let phone: string | null = null;
+    try {
+      const row: any = await DB.prepare(
+        `SELECT phone FROM user_phones WHERE user_id = ? LIMIT 1`
+      ).bind(user.id).first();
+      phone = row?.phone ?? null;
+    } catch {
+      // user_phones may not exist yet — ignore, phone stays null.
+    }
+
     return jsonResponse({
       user: {
         id: user.id,
         name: user.name,
         username: user.username || null,
         email: user.email,
+        phone,                               // ← new, additive
         profile_image_url: user.profile_image_url || '',
         cover_image_url: user.cover_image_url || '',
         bio: user.bio || '',
         headline: user.headline || '',
-        work: user.work || '',              // ← CRITICAL
+        work: user.work || '',               // ← CRITICAL, unchanged
         education: user.education || '',
         location: user.location || '',
         website: user.website || '',
